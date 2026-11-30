@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="220" viewBox="0 0 900 220" role="img" aria-labelledby="title desc">
+  <title id="title">Codex Baton</title>
+  <desc id="desc">A lime relay baton glides into place beside the Codex Baton wordmark.</desc>
+  <defs>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#e6fc87"/><stop offset=".32" stop-color="#d8f856"/><stop offset=".78" stop-color="#b6d73f"/><stop offset="1" stop-color="#8fad30"/>
+    </linearGradient>
+    <clipPath id="panel"><rect width="900" height="220" rx="10"/></clipPath>
+  </defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .baton {animation: arrive .95s cubic-bezier(.2,.8,.2,1) both}
+    }
+    @keyframes arrive {
+      from {transform: translate(-52px,28px); opacity: .35}
+      to {transform: translate(0,0); opacity: 1}
+    }
+  </style>
+  <g clip-path="url(#panel)">
+    <rect width="900" height="220" fill="#192321"/>
+    <g fill="none" stroke="#486357" opacity=".62">
+      <path d="M478 241 846 29Q898 0 949 11"/>
+      <path d="M502 253 862 45Q911 17 952 29"/>
+      <path d="M526 265 878 61Q925 34 955 46"/>
+    </g>
+    <text x="36" y="125" font-family="Baskerville, Georgia, serif" font-size="91" letter-spacing="-4.5" fill="#f5f3e4">Codex <tspan font-style="italic">Baton</tspan></text>
+    <text x="42" y="172" font-family="Menlo, monospace" font-size="15" fill="#b8c8b9">Read-only workspace inspection</text>
+    <g class="baton">
+      <g transform="translate(689 108) rotate(-30)">
+        <path d="M-157-21H157V21H-157Q-170 21-170 0Q-170-21-157-21Z" fill="url(#enamel)"/>
+        <path d="M-155-17H151" stroke="#f0ffb6" opacity=".75" stroke-width="2"/>
+        <path d="m-101-20-21 40m32-40-21 40m32-40-21 40" stroke="#465c2b" stroke-width="3"/>
+        <ellipse cx="157" cy="0" rx="9" ry="21" fill="#effe9d"/>
+        <ellipse cx="158" cy="0" rx="5" ry="15.5" fill="#405131"/>
+      </g>
+    </g>
+  </g>
+</svg>

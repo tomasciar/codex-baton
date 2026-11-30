@@ -1,6 +1,4 @@
-# Codex Baton
-
-![ChatGPT reads a local workspace through the Secure MCP Tunnel](docs/assets/baton-tunnel.svg)
+# ![Codex Baton](docs/assets/codex-baton.svg)
 
 Codex Baton gives ChatGPT read-only access to local workspaces you choose. Through OpenAI’s Secure MCP Tunnel, it can read source files, open screenshots, show Git changes and inspect saved Codex sessions.
 
