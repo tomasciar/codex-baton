@@ -24,7 +24,7 @@
       <path d="M526 265 878 61Q925 34 955 46"/>
     </g>
     <text x="36" y="125" font-family="Baskerville, Georgia, serif" font-size="91" letter-spacing="-4.5" fill="#f5f3e4">Codex <tspan font-style="italic">Baton</tspan></text>
-    <text x="42" y="172" font-family="Menlo, monospace" font-size="15" fill="#b8c8b9">Read-only workspace inspection</text>
+    <text x="42" y="172" font-family="Menlo, monospace" font-size="15" fill="#b8c8b9">Inspect local projects from ChatGPT</text>
     <g class="baton">
       <g transform="translate(689 108) rotate(-30)">
         <path d="M-157-21H157V21H-157Q-170 21-170 0Q-170-21-157-21Z" fill="url(#enamel)"/>
