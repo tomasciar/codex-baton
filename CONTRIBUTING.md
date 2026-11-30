@@ -1,6 +1,6 @@
 # Contributing
 
-Use macOS or Linux, a system Git, uv and Python 3.12 or later. Run the following checks from the checkout.
+Use Git and uv on macOS or Linux. Run the following checks from the checkout. The first command creates `.venv` and downloads Python 3.12 if needed.
 
 ```sh
 uv sync --locked --python 3.12

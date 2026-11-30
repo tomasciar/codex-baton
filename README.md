@@ -1,5 +1,7 @@
 # Codex Baton
 
+![ChatGPT reads a local workspace through the Secure MCP Tunnel](docs/assets/baton-tunnel.svg)
+
 Codex Baton gives ChatGPT read-only access to local workspaces you choose. Through OpenAI’s Secure MCP Tunnel, it can read source files, open screenshots, show Git changes and inspect saved Codex sessions.
 
 > “Show me the unstaged changes in `app`. Did the last Codex session record any test results?”
@@ -10,12 +12,11 @@ Codex Baton gives ChatGPT read-only access to local workspaces you choose. Throu
 
 ## Install and select workspaces
 
-Use macOS or Linux with a local filesystem, system Git, Python 3.12+ and uv. Codex CLI is optional for the six workspace tools. The lockfile pins the MCP Python SDK and its dependencies. [Installing uv](https://docs.astral.sh/uv/getting-started/installation/)
+Start with Git and uv on macOS or Linux and a workspace on a local filesystem. The sync command below uses Python 3.12, downloads it if needed, and creates `.venv` with the dependencies pinned in `uv.lock`. The four session-history tools also require the Codex CLI. [Installing uv](https://docs.astral.sh/uv/getting-started/installation/) · [How uv manages Python](https://docs.astral.sh/uv/concepts/python-versions/)
 
 ```sh
 git clone https://github.com/tomasciar/codex-baton.git
 cd codex-baton
-uv python install 3.12
 uv sync --locked --python 3.12
 .venv/bin/python -B -m unittest discover -s tests -v
 ```
