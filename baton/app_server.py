@@ -7,6 +7,7 @@ import signal
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from . import __version__
 from .workspace import Denied
 
 METHODS = frozenset({"initialize", "thread/list", "thread/read", "thread/turns/list", "thread/items/list"})
@@ -34,7 +35,7 @@ class Connection:
 
     async def initialize(self):
         hello = await self.request("initialize", {
-            "clientInfo": {"name": "codex_baton", "version": "0.1.0"}, "capabilities": {},
+            "clientInfo": {"name": "codex_baton", "version": __version__}, "capabilities": {},
         })
         if not isinstance(hello.get("userAgent"), str):
             raise ProtocolError()
@@ -70,7 +71,9 @@ class Connection:
             if not isinstance(frame, dict) or frame.get("jsonrpc", "2.0") != "2.0":
                 raise ProtocolError()
             if "id" not in frame and isinstance(frame.get("method"), str):
-                continue  # Notifications are never forwarded or acted upon.
+                if "error" in frame or "result" in frame:
+                    raise ProtocolError()
+                continue
             if ("method" in frame or type(frame.get("id")) is not int or frame["id"] != self.serial
                     or ("result" in frame) == ("error" in frame)):
                 raise ProtocolError()
@@ -121,8 +124,7 @@ class AppServer:
                 try:
                     async with asyncio.timeout(DEADLINE):
                         env = {k: os.environ[k] for k in ("HOME", "CODEX_HOME", "TMPDIR") if k in os.environ}
-                        # npm-distributed Codex can need node beside the trusted
-                        # executable. Never inherit a workspace-controlled PATH.
+                        # npm installs may place Node beside Codex, so include that directory in the trusted PATH
                         env["PATH"] = os.pathsep.join((os.defpath, "/opt/homebrew/bin", "/usr/local/bin",
                                                       str(self.binary.parent)))
                         process = await asyncio.create_subprocess_exec(
@@ -143,11 +145,10 @@ class AppServer:
 
 
 async def _close(process):
-    # Only the short-lived process group started for this read is ours.
     process.stdin.close()
 
     async def drain():
-        # A full asyncio stdout buffer can keep Process.wait() from finishing.
+        # A full stdout pipe can keep Process.wait() from finishing
         while await process.stdout.read(65536):
             pass
         await process.wait()

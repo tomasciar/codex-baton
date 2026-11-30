@@ -1,12 +1,15 @@
 import asyncio
 import base64
 import json
+import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from mcp import Client, StdioServerParameters
 
+from baton import __version__
 from tests.support import JPEG, PNG, WorkspaceCase, local_git
 
 SERVER = Path(__file__).resolve().parents[1] / "server.py"
@@ -33,6 +36,8 @@ class StdioTests(WorkspaceCase):
             process = StdioServerParameters(command=sys.executable, cwd=self.base,
                                             args=["-EsB", str(SERVER), "--config", str(config)])
             async with Client(process, mode=mode, read_timeout_seconds=15) as client:
+                if mode == "legacy":
+                    self.assertEqual(client.server_info.version, __version__)
                 tools = (await client.list_tools()).tools
                 self.assertEqual({tool.name for tool in tools},
                                  {"list_workspaces", "list_directory", "read_text",
@@ -85,6 +90,21 @@ class StdioTests(WorkspaceCase):
         for mode in ("auto", "legacy"):
             with self.subTest(mode=mode):
                 asyncio.run(exercise(mode))
+
+    def test_release_version_matches_project_and_lockfile(self):
+        project = tomllib.loads((SERVER.parent / "pyproject.toml").read_text())["project"]
+        packages = tomllib.loads((SERVER.parent / "uv.lock").read_text())["package"]
+        locked = next(p for p in packages if p["name"] == project["name"])
+        self.assertEqual((__version__, locked["version"]), (project["version"], project["version"]))
+
+    def test_fifo_config_fails_promptly_before_stdio(self):
+        config = self.base / "pipe"
+        os.mkfifo(config)
+        result = subprocess.run([sys.executable, "-B", str(SERVER), "--config", str(config)],
+                                input=b"", capture_output=True, timeout=8)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"regular file", result.stderr)
 
     def test_invalid_config_fails_before_stdio(self):
         config = self.base / "bad.toml"

@@ -33,8 +33,9 @@ PRIVATE_WORDS = re.compile(
     r"(?:$|[._ -])"
 )
 PRIVATE_EXT = re.compile(
-    r"\.(?:env|pem|key|p8|p12|pfx|jks|keystore|keychain(?:-db)?|kdbx?|tfstate)(?:$|[.~])"
+    r"\.(?:env|pem|key|p8|p12|pfx|ppk|keytab|pkcs12|jks|keystore|keychain(?:-db)?|kdbx?|tfstate)(?:$|[.~])"
 )
+BACKUP_SUFFIX = re.compile(r"(?:~|\.(?:bak|backup|old|orig|save|swp))+$")
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ def component_ok(name: str) -> bool:
     return not (
         key in {".", ".."} or any(c in key for c in "/\\:")
         or (key.startswith(".") and key not in PUBLIC_DOT_NAMES)
-        or key in PRIVATE_NAMES or PRIVATE_WORDS.search(key) or PRIVATE_EXT.search(key)
+        or BACKUP_SUFFIX.sub("", key) in PRIVATE_NAMES or PRIVATE_WORDS.search(key) or PRIVATE_EXT.search(key)
     )
 
 
@@ -98,7 +99,7 @@ def parts(path: str, *, directory: bool = False) -> tuple[str, ...]:
 
 @contextmanager
 def directory_fd(base: int, names):
-    # Independent directory offsets keep simultaneous scans from skipping entries.
+    # Independent directory offsets keep simultaneous scans from skipping entries
     fd = os.open(".", DIR, dir_fd=base)
     try:
         for name in names:
@@ -111,7 +112,7 @@ def directory_fd(base: int, names):
 
 
 def read_entry(parent: int, name: str, limit: int) -> tuple[bytes, int]:
-    # Inspect before opening devices, then verify the opened object after lookup.
+    # Reject special files before opening and recheck the inode in case the name was replaced
     before = os.stat(name, dir_fd=parent, follow_symlinks=False)
     if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
         raise Denied("File is unavailable.")
@@ -145,11 +146,10 @@ def read_text(root: int, path: str) -> str:
 
 
 def jpeg_size(data: bytes) -> tuple[int, int]:
-    # Read the start-of-frame header without decoding pixels or metadata.
     pos = 2
     while pos + 4 <= len(data) and data[pos] == 0xFF:
         marker = data[pos + 1]
-        if marker == 0xFF:  # Padding between segments.
+        if marker == 0xFF:  # JPEG fill byte
             pos += 1
             continue
         size = int.from_bytes(data[pos + 2:pos + 4], "big")
@@ -211,7 +211,10 @@ def list_directory(root: int, path: str, after: str = "") -> DirectoryPage:
 
 @contextmanager
 def open_roots(config: Path):
-    with config.open("rb") as stream:
+    fd = os.open(config, os.O_RDONLY | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise Denied("Configuration must be a regular file.")
         raw = stream.read(65537)
     if len(raw) > 65536:
         raise Denied("Configuration is too large.")

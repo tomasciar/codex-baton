@@ -11,7 +11,7 @@ from mcp.types import ToolAnnotations
 
 from baton.app_server import AppServer, default_binary
 from baton.sessions import Sessions
-from baton import git
+from baton import __version__, git
 from baton import workspace as fs
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False,
@@ -19,7 +19,7 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False,
 
 
 def create_server(roots: dict[str, fs.Workspace], codex_bin: Path | None = None) -> MCPServer:
-    server = MCPServer("Codex Baton")
+    server = MCPServer("Codex Baton", version=__version__)
     scratch = git.scratch_parent(root.fd for root in roots.values())
     sessions = Sessions(AppServer(codex_bin or default_binary()))
 

@@ -74,8 +74,7 @@ async def owner(rpc, workspace, session_id):
 
 
 async def legacy_items(rpc, session_id, turn_id, limit, position):
-    # Older stores still support full turns through the public API. Read at
-    # most one turn per request and paginate its items backwards by index.
+    # Older stores return whole turns, so page backward through one turn's items at a time
     cursor, expected, end = position
     result = await rpc.request("thread/turns/list", {
         "threadId": session_id, "itemsView": "full", "sortDirection": "desc", "cursor": cursor, "limit": 1,
@@ -123,8 +122,7 @@ class Sessions:
         upstream = self.cursors.resolve(cursor, scope)
         rows = []
         async with self.app.connect() as rpc:
-            # An exact cwd is indexed. Subtree searches scan at most four metadata
-            # pages per call and can produce a sparse page with a continuation.
+            # Only exact directories are indexed, so bound the number of pages scanned for descendants
             for _ in range(4):
                 size = limit - len(rows)
                 params = {"limit": size, "cursor": upstream, "archived": archived,

@@ -111,8 +111,9 @@ class GitTests(WorkspaceCase):
         local_git(self.repo, "add", "-A")
         (self.repo / "service-account.json").write_text("new value")
         (self.repo / ".env.dev").touch()
+        (self.repo / "auth.json.bak").write_text("local test marker")
         self.assertEqual(self.statuses(), {})
-        for path in ("old", "old/.env", "service-account.json", "../project", ":(glob)**"):
+        for path in ("old", "old/.env", "service-account.json", "auth.json.bak", "../project", ":(glob)**"):
             with self.subTest(path=path), self.assertRaises(Denied):
                 self.diff(path, True)
 
@@ -226,6 +227,8 @@ class GitTests(WorkspaceCase):
         (view.work / "new").touch()
         with self.assertRaisesRegex(Denied, "output limit"):
             view.git("status", "--porcelain", limit=1)
+        with patch.object(git, "SNAPSHOT_BYTES", 1), self.assertRaisesRegex(Denied, "Git could not inspect"):
+            view.git("status", "--porcelain")
         with patch.object(git.selectors.DefaultSelector, "select", return_value=[]):
             with self.assertRaisesRegex(Denied, "timed out"):
                 view.git("status", "--porcelain")

@@ -8,7 +8,6 @@ from pathlib import Path
 from baton.workspace import DIR
 
 
-# A single grayscale pixel, independent of the connection probe.
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAA"
     "AABJRU5ErkJggg=="

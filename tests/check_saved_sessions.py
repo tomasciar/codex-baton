@@ -19,8 +19,7 @@ async def find_sessions(call, workspace):
     if exact["sessions"]:
         return exact["sessions"], "exact root"
 
-    # A workspace may contain several checkout directories. Baton applies the
-    # cwd boundary to each page; an empty filtered page can have a continuation.
+    # Filtering by workspace can leave an empty page with a valid continuation
     incomplete = False
     for archived in (False, True):
         cursor = None
@@ -51,8 +50,7 @@ async def verify(roots, binary):
             async def call(name, **params):
                 result = await client.call_tool(name, params)
                 if result.is_error:
-                    # Baton errors contain fixed local diagnostics, but keep even
-                    # protocol error payloads out of a shareable verification log.
+                    # Keep upstream error payloads out of shareable verification logs
                     diagnostic = str(result.content)
                     known = ("closed the connection", "timed out", "exceeds the size limit",
                              "unavailable", "Invalid Codex App Server response", "could not complete")
@@ -66,7 +64,7 @@ async def verify(roots, binary):
                     scope = {"workspace": f"project{i}"}
                     found, discovery = await find_sessions(call, scope["workspace"])
                     counts = {"turns": 0, "messages": 0, "executions": 0, "test_summaries": 0}
-                    # Prefer a named agent if this page includes one.
+                    # Sample named agents first
                     for row in sorted(found, key=lambda s: "agent" not in s)[:2]:
                         selected = dict(scope, session_id=row["session_id"])
                         counts["turns"] += len((await call("list_codex_turns", **selected))["turns"])

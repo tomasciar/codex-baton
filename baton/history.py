@@ -7,11 +7,10 @@ import unicodedata
 from .app_server import ProtocolError
 
 TEXT_BYTES = 2048
-# Drop the whole field, before excerpting it. In particular, a multiline key
-# or a value on the following line must not survive a prefix-only redaction.
+# Withhold the entire field so a multiline credential cannot survive in an excerpt
 SENSITIVE = re.compile(
     r"-----BEGIN [^-\n]*(?:PRIVATE KEY|PGP)|\b(?:Bearer|Basic)\s+\S+|"
-    r"\b(?:[a-z0-9_.-]{0,80}(?:token|secret|passw(?:or)?d|credential|api[_-]?key|"
+    r"\b(?:[a-z0-9_.-]{0,80}(?:tokens?|secrets?|passw(?:or)?ds?|passphrase|credentials?|api[_-]?keys?|"
     r"access[_-]?key|authorization|cookie)|AWS_[A-Z_]*KEY[A-Z_]*)[\"']?\s*[:=]|"
     r"--(?:password|token|api-key|secret|header|cookie)\b|"
     r"\b(?:password|passphrase|api[ _-]?key|access[ _-]?token|secret)\s+(?:is\s+|was\s+)?\S+|"

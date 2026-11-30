@@ -14,8 +14,7 @@ from baton.workspace import Denied
 
 SERVER = Path(__file__).resolve().parents[1] / "server.py"
 
-# A separate JSONL peer exercises the same executable, argv and pipe boundary
-# as the installed CLI. Tests select its behavior in their own temp directory.
+# Run the fixture as a separate process to exercise real pipes, timeouts and cleanup
 PEER = '''
 import json, os, sys, time
 from pathlib import Path
@@ -51,6 +50,9 @@ for line in sys.stdin:
     elif mode == "malformed":
         print("[}", flush=True)
         continue
+    elif mode == "mixed-notification":
+        print(json.dumps({"method": "ignored", "result": {}}), flush=True)
+        result = {}
     elif mode == "approval":
         print(json.dumps({"id": key, "method": "approval/request", "params": {}}), flush=True)
         continue
@@ -98,7 +100,8 @@ class AppServerTests(unittest.IsolatedAsyncioTestCase):
             return await rpc.request("thread/list", {"limit": 1})
 
     async def test_transport_errors_are_safe_and_peer_is_reaped(self):
-        for mode in ("eof", "partial", "malformed", "approval", "wrong-id", "mixed", "error", "flood"):
+        for mode in ("eof", "partial", "malformed", "approval", "wrong-id", "mixed", "mixed-notification",
+                     "error", "flood"):
             self.mode.write_text(mode)
             with self.subTest(mode=mode), self.assertRaises(Denied) as error:
                 await self.query()

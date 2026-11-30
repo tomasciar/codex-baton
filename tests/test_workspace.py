@@ -26,7 +26,8 @@ class FileTests(WorkspaceCase):
                      "C:\\outside", "sub\\file", "a\0b", ".env.local", ".GiT/config",
                      ".ssh/config", "sub/.aws/config", "sub/id_ed25519", "cReDeNtIaLs.JsOn",
                      "cert.pem", "private.key.bak", "secrets/token.txt", ".npmrc",
-                     "bad\nname", "sub/.env", "production.env", "kubeconfig"):
+                     "bad\nname", "sub/.env", "production.env", "kubeconfig", "kubeconfig.OLD",
+                     "auth.json.bak~", "machine.keytab", "identity.ppk", "archive.pkcs12"):
             for reader in (fs.read_text, fs.read_image, fs.list_directory):
                 with self.subTest(name=name, reader=reader.__name__), self.assertRaises(fs.Denied):
                     reader(self.root, name)

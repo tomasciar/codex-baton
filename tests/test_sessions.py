@@ -196,6 +196,7 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         for value in ("Authorization: Bearer abc", "-----BEGIN PRIVATE KEY-----\n",
                       "url https://person:secret@example.invalid/a", "sk-proj-" + "x" * 25,
                       "OPENAI_API_KEY='hidden'", "line\npassword is hidden",
+                      '{"credentials":"sample"}', 'passphrase="sample"', "tokens: [sample]",
                       "x " * 1500 + "token=hidden", "read ~/.codex/sessions/private.jsonl"):
             with self.subTest(prefix=value[:4]):
                 self.assertEqual(h.excerpt(value), "[withheld]")

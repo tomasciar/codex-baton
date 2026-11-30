@@ -121,6 +121,7 @@ class View:
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_ATTR_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
             "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1",
+            "GIT_ALLOC_LIMIT": str(SNAPSHOT_BYTES),
         }
         with subprocess.Popen(command, cwd=self.work, env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
@@ -149,8 +150,7 @@ class View:
                     proc.kill()
 
     def load_repository(self, root: int):
-        # No repo discovery, gitfiles, config, hooks, alternate object stores or remotes.
-        # Materialize only HEAD, index and ordinary SHA-1 object files.
+        # Copy individual Git data files so repository config and hooks stay outside the snapshot
         with directory_fd(root, [".git"]) as admin:
             head = read_entry(admin, "HEAD", 4096)[0].strip()
             (self.meta / "refs").mkdir()
@@ -203,8 +203,7 @@ class View:
                             if matches(obj.name):
                                 self.copy(bucket, obj.name, target / obj.name, SNAPSHOT_BYTES)
 
-        # Check repository-supplied names before any command compares index
-        # entries to files. Hidden paths such as .env can legitimately be indexed.
+        # An index may contain hidden files, but its paths must stay inside the worktree
         indexed = self.git("ls-files", "--cached", "-z")
         for raw in indexed.split(b"\0"):
             if not raw:
@@ -229,7 +228,7 @@ class View:
         def visit(parent, dest, prefix, depth):
             if depth > MAX_DEPTH:
                 raise Denied("Git inspection depth limit exceeded.")
-            # Install this directory's ignore rules before querying its children.
+            # Child lookups need the parent directory's ignore rules in place
             for entry in sorted(self.scan(parent), key=lambda item: item.name != ".gitignore"):
                 name = entry.name
                 if not component_ok(name):
@@ -249,7 +248,7 @@ class View:
                     if unicodedata.normalize("NFC", path) in self.tracked or name in {".gitignore", ".gitattributes"}:
                         self.copy(parent, name, target, TRACKED_BYTES)
                     else:
-                        # Git only needs the names of untracked files.
+                        # Status needs only the names of untracked files
                         target.touch()
                 else:
                     omitted.add(path)
@@ -317,12 +316,11 @@ def git_diff(root: int, path: str, staged: bool, scratch: Path | None) -> str:
         try:
             view.select_file(root, names, staged)
         except FileNotFoundError:
-            pass  # A tracked deletion still has a patch.
+            pass  # A tracked deletion still has a patch
         flags = ["--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=all"]
         if staged:
             flags.append("--cached")
-        # Even a literal Git pathspec can select descendants when a file became
-        # a directory. Check the actual records before requesting any patch text.
+        # A literal pathspec can match descendants if a file became a directory
         raw = view.git("--literal-pathspecs", "diff", "--raw", "--no-abbrev", "-z", *flags, "--", path)
         if not raw:
             return ""
