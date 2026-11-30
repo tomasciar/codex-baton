@@ -1,47 +1,102 @@
 # Codex Baton
 
-Codex Baton gives a private ChatGPT plugin read-only access to selected local development workspaces. OpenAI’s Secure MCP Tunnel launches the Python server over stdio. The server exposes six file and Git tools and four Codex history tools over this connection.
+Codex Baton gives ChatGPT read-only access to local workspaces you choose. Through OpenAI’s Secure MCP Tunnel, it can read source files, open screenshots, show Git changes and inspect saved Codex sessions.
 
-## Local setup
+> “Show me the unstaged changes in `app`. Did the last Codex session record any test results?”
 
-Use macOS or Linux with a local filesystem, Python 3.12 or later, uv, and Git on the system executable path. The lockfile pins MCP SDK 2.3.0, the version used by the connection probe. From the Baton checkout, install the dependencies and run the tests.
+**v0.1.0 public preview** for one trusted user. Codex Baton is an unofficial community project, independently maintained and unaffiliated with OpenAI.
+
+[Local setup](#install-and-select-workspaces) · [Start at macOS login](#start-automatically-at-macos-login) · [Tool reference](#mcp-tools) · [Security policy](SECURITY.md)
+
+## Install and select workspaces
+
+Use macOS or Linux with a local filesystem, system Git, Python 3.12+ and uv. Codex CLI is optional for the six workspace tools. The lockfile pins the MCP Python SDK and its dependencies. [Installing uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
+git clone https://github.com/tomasciar/codex-baton.git
+cd codex-baton
+uv python install 3.12
 uv sync --locked --python 3.12
-uv run --locked python -m unittest discover -s tests -v
+.venv/bin/python -B -m unittest discover -s tests -v
 ```
 
-Create a TOML file outside the workspaces you plan to expose, for example at `~/.config/codex-baton/workspaces.toml`. Replace these sample paths with existing project directories.
+Create the config directory with `mkdir -p -m 700 "$HOME/.config/codex-baton"`. Save the following as `~/.config/codex-baton/workspaces.toml`, outside your shared roots. Replace each sample path with the output of `pwd -P` in that project.
 
 ```toml
 [workspaces]
-app = "/absolute/path/to/app"
+app = "/absolute/path/to/application"
 docs = "/absolute/path/to/documentation"
 ```
 
-Choose 1–64 names starting with an ASCII letter, followed by letters, digits, underscores, or hyphens. Use each directory’s physical absolute path (`pwd -P`), including on macOS where `/tmp` is a symlink. Roots pass the same component checks as file paths. Baton opens every root at startup and exits if any entry is invalid. Restart the server after editing the allowlist.
+Choose 1–64 names of up to 64 characters. Start each with an ASCII letter and use letters, digits, underscores or hyphens. Roots must be absolute directories with approved path components. Symlinks, the filesystem root and paths containing `..` are rejected. Use the smallest project directories you want to share. Restart the tunnel client after changing roots so Baton reopens them.
 
-The local launch command is shown below. When launched interactively, the server waits for an MCP client on standard input. The test suite includes a client that launches this entry point and exercises the tools over stdio.
+To use a local MCP stdio client, configure the following command from the checkout, using absolute paths when the client starts elsewhere. In a terminal the process waits for MCP input.
 
 ```sh
 .venv/bin/python -EsB server.py --config "$HOME/.config/codex-baton/workspaces.toml"
 ```
 
-## Connect the tunnel
+## Connect ChatGPT
 
-Use the existing tunnel client's runtime credentials and tunnel ID. Initialize a Baton profile with the local stdio sample. Substitute the absolute interpreter, script, and config paths in the command string. Keep the runtime API key in the tunnel client's configured secret reference.
+The tunnel client connects outbound and starts `server.py` as a local stdio process. Your private ChatGPT plugin sends tool calls through that tunnel. Baton uses pinned workspace directories for file reads, private snapshots for Git queries and the local Codex App Server for history. [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+
+1. Install OpenAI’s tunnel client. On macOS, use `brew install openai/tools/tunnel-client`. Follow the upstream installation instructions for Linux. The examples use tunnel-client 0.0.21. [Tunnel client installation](https://github.com/openai/tunnel-client#install-with-homebrew)
+
+2. Create or select a tunnel and obtain a runtime API key whose principal has **Tunnels Read + Use**. Keep the key and tunnel profile outside this checkout and every shared root. [Tunnel management](https://platform.openai.com/settings/organization/tunnels) · [Runtime API keys](https://platform.openai.com/settings/organization/api-keys)
+
+3. Create the local profile once. The `read` command expects the tunnel ID on the next input line. Replace the three absolute paths below with the interpreter in the checkout, the server script and your allowlist. The example uses paths without spaces. Skip this step if you already have a working `codex-baton` profile.
+
+   ```sh
+   read -r CONTROL_PLANE_TUNNEL_ID
+   tunnel-client init --sample sample_mcp_stdio_local --profile codex-baton \
+     --tunnel-id "$CONTROL_PLANE_TUNNEL_ID" \
+     --mcp-command '/absolute/path/to/codex-baton/.venv/bin/python -EsB /absolute/path/to/codex-baton/server.py --config /absolute/path/to/workspaces.toml'
+   ```
+
+4. Start the client using one of the options below. In ChatGPT’s app or connector settings, create or select your private plugin and attach the same tunnel. Ask “Use Baton to list my workspaces.” The returned names should match the TOML file. [ChatGPT connector settings](https://chatgpt.com/#settings/Connectors) · [Secure MCP Tunnel setup](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+
+### Start automatically at macOS login
+
+Stop any foreground client for **this tunnel** with Ctrl-C in its terminal. If a managed runtime owns it, stop that alias with `tunnel-client runtimes stop <alias>`. Each stdio tunnel supports one active client. Run the setup command from the checkout as your normal login user.
 
 ```sh
-tunnel-client init --sample sample_mcp_stdio_local --profile codex-baton \
-  --tunnel-id "$CONTROL_PLANE_TUNNEL_ID" \
-  --mcp-command '/absolute/path/to/codex-baton/.venv/bin/python -EsB /absolute/path/to/codex-baton/server.py --config /absolute/path/to/workspaces.toml'
-tunnel-client doctor --profile codex-baton --explain
+ruby scripts/start-at-login.rb
+```
+
+Setup uses your existing Baton profile and prompts privately for the runtime key if needed. It reports ready after Homebrew starts the service and the tunnel client successfully polls the control plane. Homebrew starts the client at future logins and restarts it after an exit. The Mac must be awake with your user logged in.
+
+**Verify the setup.** Close the terminal and ask ChatGPT to list your Baton workspaces. Compare the response with your allowlist. At your next login, repeat the call before starting a tunnel command.
+
+<details>
+<summary>Service status, configuration and troubleshooting</summary>
+
+Check registration and tunnel health separately.
+
+```sh
+brew services info openai/tools/tunnel-client
+tunnel-client health --url-file "${XDG_CONFIG_HOME:-$HOME/.config}/codex-baton/tunnel-health.url" --require-control-plane-poll
+```
+
+- The **service profile** lives at `$(brew --prefix)/etc/tunnel-client.yaml`. Setup stops if a different profile already exists there. Use absolute paths and keep the health listener on loopback.
+- For the **runtime key**, setup resolves `env:CONTROL_PLANE_API_KEY` from your environment or a hidden prompt. It saves the key in a mode-0600 file in your Baton config directory. The service profile holds the file reference. An existing absolute `file:` reference also works. Supply any other credentials a custom profile needs through references available at login.
+- **Restart** after editing the service copy with `brew services restart openai/tools/tunnel-client`. To **disable login startup**, run `brew services stop openai/tools/tunnel-client`. The profile and key remain available for reuse.
+- If **readiness fails**, inspect `$(brew --prefix)/var/log/tunnel-client.log` locally. Stop the service to free the health port before running `tunnel-client doctor --profile-file "$(brew --prefix)/etc/tunnel-client.yaml"`. [Upstream macOS login service](https://github.com/openai/tunnel-client#start-at-macos-login)
+
+</details>
+
+### Run in the foreground on macOS or Linux
+
+Supply the runtime key via your secret manager or a local hidden prompt for the default `env:` reference. If the profile uses a private absolute `file:` reference, skip the export. Keep the terminal open while using the tunnel.
+
+```sh
+export CONTROL_PLANE_API_KEY="$(.venv/bin/python -c 'from getpass import getpass; print(getpass("Tunnel runtime API key: "))')"
+tunnel-client doctor --profile codex-baton
 tunnel-client run --profile codex-baton
 ```
 
-Run one client for the chosen tunnel and keep it running while using the associated private ChatGPT plugin. If you use a new tunnel, select it when configuring the plugin. [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+## MCP tools
 
-## Tools
+### Files and Git
 
 | Tool | Example arguments | Result |
 | --- | --- | --- |
@@ -51,65 +106,50 @@ Run one client for the chosen tunnel and keep it running while using the associa
 | `read_image` | `{"workspace":"app","path":"screenshots/menu.png"}` | A native MCP image block containing the original PNG or JPEG bytes |
 | `git_status` | `{"workspace":"app"}` | Changes with two-column Git status codes and a `truncated` flag |
 | `git_diff` | `{"workspace":"app","path":"src/main.py","staged":true}` | A unified patch for one tracked path. The default compares the index with the working file. Set `staged` to compare HEAD with the index. |
-| `list_codex_sessions` | `{"workspace":"app","directory":".","limit":8}` | Saved sessions for the exact root. Omit `directory` to include authorized descendants, or pass a relative directory for an exact subdirectory search. Set `archived` to true for archived sessions. |
-| `list_codex_turns` | `{"workspace":"app","session_id":"<returned id>"}` | Recent turn IDs, saved states, timestamps and recorded error categories |
-| `read_codex_session` | `{"workspace":"app","session_id":"<returned id>","turn_id":"<returned turn id>"}` | Public user and assistant message excerpts. Omit `turn_id` to page across turns. |
-| `inspect_codex_execution` | `{"workspace":"app","session_id":"<returned id>"}` | Recorded actions, command summaries, exit codes, durations, failures and recognized test totals. Accepts the same optional `turn_id`. |
-
-For example, ask ChatGPT “Use Baton to inspect the status of `app`. Show the staged and unstaged patches for `src/main.py`, then open `screenshots/menu.png` and describe what you see.”
 
 In status output, `" M"` identifies an unstaged modification, `"M "` a staged modification, and `"??"` an untracked file. Use `read_text` or `read_image` for untracked content. An empty patch means the selected comparison has no changes for that path. [Git status](https://git-scm.com/docs/git-status) · [Git diff](https://git-scm.com/docs/git-diff)
 
-## Inspect a saved Codex session
+### Codex history
 
-Install the Codex CLI on the machine running Baton. The integration uses the JSONL protocol generated by Codex CLI 0.172.0. Baton looks for `codex` in `~/.local/bin`, the usual Homebrew bin directories and `/usr/bin`. For another installation, append `--codex-bin /absolute/path/to/codex` to the Baton launch command in the tunnel profile. The file and Git tools work independently of Codex. [Official App Server protocol](https://developers.openai.com/codex/app-server/)
+Use the `session_id` from `list_codex_sessions` and the `turn_id` from `list_codex_turns`. Omit `turn_id` to page across turns.
 
-Ask the plugin “List the saved sessions for the root of `app`. Show the most recent turn in the selected session, its public messages, and the recorded test results.” Use the returned `session_id` for each history call. Each session tool accepts `limit` (1–16) and `cursor`. Pass back `next_cursor` with the same workspace, view and filters until it is null. Filtering private or irrelevant items can produce an empty page with a continuation. History pages are newest first.
+| Tool | Example arguments | Result |
+| --- | --- | --- |
+| `list_codex_sessions` | `{"workspace":"app","directory":".","limit":8}` | Saved sessions for the exact root. Omit `directory` to include authorized descendants, or pass a relative directory for an exact subdirectory search. Set `archived` to true for archived sessions. |
+| `list_codex_turns` | `{"workspace":"app","session_id":"<returned id>"}` | Recent turn IDs, saved states, timestamps and recorded error categories |
+| `read_codex_session` | `{"workspace":"app","session_id":"<id>","turn_id":"<turn id>"}` | Public user and assistant message excerpts |
+| `inspect_codex_execution` | `{"workspace":"app","session_id":"<id>"}` | Recorded actions, command summaries, exit codes, durations, failures and recognized test totals. Accepts an optional `turn_id`. |
 
-Baton starts a local `codex app-server --stdio` process per inspection using the launcher's Codex home. After initialization, the only requests are `thread/list`, `thread/read`, `thread/turns/list` and `thread/items/list`. Discovery requests indexed metadata using `useStateDbOnly`. For stores that explicitly reject item pagination, Baton requests one full turn at a time through `thread/turns/list` and pages its public items. Unsupported methods and oversized single turns produce tool errors. Codex manages its own runtime files and may require write access to its home to start. Baton never opens the session store directly.
+## Saved Codex sessions
 
-The recorded thread cwd must be the configured physical root or an accessible directory beneath it. Every history page rechecks the thread ID and cwd before and after fetching records. Symlinked, sensitive, missing, and replaced directories fail the ownership check. A session started in a separate Git worktree requires that worktree's own allowlisted root.
+The history tools use the JSONL App Server interface verified with Codex CLI 0.172.0. Install Codex as the user running the tunnel. Baton looks in `~/.local/bin`, the usual Homebrew bin directories and `/usr/bin`. Append `--codex-bin /absolute/path/to/codex` to the server command for another installation. [Codex App Server protocol](https://developers.openai.com/codex/app-server/)
 
-A saved `inProgress` state describes the record at capture time. It cannot establish whether another Codex process is executing now. The tools neither attach to a running agent nor poll it for liveness. Command summaries use fixed labels. Recognized runner reports provide numeric test evidence; an exit code alone does not establish how many tests ran. Tool arguments, command lines, stdout/stderr, raw error payloads, and reasoning items are excluded. The message and title filters withhold text with recognizable credential patterns before excerpting. An unlabeled secret in ordinary prose can be indistinguishable from conversation text.
+Baton starts a short-lived `codex app-server --stdio` for each inspection. After the handshake it can call only `thread/list`, `thread/read`, `thread/turns/list` and `thread/items/list`. It checks the recorded thread ID and working directory before and after each history read. Session discovery uses the local index. It supports exact-directory searches, authorized descendants and archived sessions. A separate worktree outside those roots needs its own allowlist entry.
 
-### Verify against local projects
+History pages are newest first. Supply `limit` (1–16) and pass `next_cursor` back as `cursor` with the same workspace, view and filters. Filtering can produce an empty page with a continuation. Older stores that explicitly reject item pagination can return one full turn through the turns API. Unavailable methods and oversized turns produce tool errors. Codex may write its own runtime state during startup. Baton never opens private session storage.
 
-From the Baton checkout on the machine that owns the saved sessions, run the opt-in check below. Replace either path if your checkout has a different name. It launches Baton over MCP stdio with a temporary allowlist containing only the supplied roots. It looks at up to two sessions per root, preferring named agents, and prints counts without IDs or transcript content.
+A saved `inProgress` value describes the historical record. Live execution, agent control and approval actions are outside this interface. Test totals require a recognizable runner summary. A missing total means no matching evidence on the sampled page. Baton excludes raw reasoning items, tool arguments, command lines, stdout, stderr and raw error payloads.
+
+To verify using your own saved session, supply a project directory where Codex has recorded messages and commands. The opt-in check reports aggregate counts for each supplied root and exits successfully when each sample contains turns, messages and executions.
 
 ```sh
-codex --version
-.venv/bin/python -B -m tests.check_saved_sessions ../world20XX ../spiderman20XX-deluxe
+.venv/bin/python -B -m tests.check_saved_sessions /absolute/path/to/application
 ```
 
-The check succeeds when it observes saved turns, messages and execution records for both projects. A zero test-summary count means the sampled pages contained no recognized runner totals. Discovery starts with the exact root. If that returns no sessions, it checks the authorized workspace subtree, including archived sessions, following up to eight Baton pages per archive state. The `discovery` field reports where it found sessions, whether the search reached its page limit, or whether it exhausted the index without a match.
+## Access boundaries and limits
 
-Both projects passed the macOS host check using saved Codex sessions. For Spider-Man, the recorded working directory matched the nested checkout `../spiderman20XX-deluxe/spiderman20XX` exactly. Pass that path to the command above to reproduce the exact-root lookup.
+Files are opened relative to pinned directory descriptors with symlink following disabled. Baton returns regular, single-link files. Its shared filename policy hides sensitive names, common credential extensions and backup variants from listings, reads and Git results. Hidden components are excluded except `.gitignore`, `.gitattributes`, `.editorconfig` and `.github`. Source files, patches, conversation excerpts and original image metadata can still contain secrets. Share only projects and conversations you trust.
 
-| Checkout | Sessions on discovery page | Turns read | Messages read | Execution records read | Test summaries found |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| World20XX | 2 | 2 | 2 | 6 | 0 |
-| Spider-Man | 1 | 12 | 2 | 9 | 0 |
-
-## Access boundaries
-
-The local config grants access. MCP clients can choose a configured name and a relative path. Directory descriptors pin the roots, and each subsequent lookup opens components relative to those descriptors with symlink following disabled. Only regular, single-link files are readable. The same filename policy applies to directory results, file reads, and Git results, including staged and deleted paths.
-
-Baton excludes hidden components except `.gitignore`, `.gitattributes`, `.editorconfig`, and `.github`. It also blocks common credential names, credential directories, key stores, and backup variants, including `credentials.json`, `id_ed25519`, `production.env`, and `*.pem`. Matching uses normalized, case-folded names. Credentials embedded in ordinary source or images can still be returned. Choose roots whose visible contents you intend to share.
-
-Git inspection supports standalone SHA-1 working trees with a real `.git` directory at the configured root. Each request builds a private temporary snapshot from the index, HEAD, local objects, and the working files needed for the query. Git runs against that snapshot with a clean environment. It receives fixed operations and literal diff paths. Repository config, hooks, external filters, text converters, linked worktrees, and external object stores are excluded. Projects that depend on custom Git conversions can report different changes from the local CLI. Concurrent edits can also change the result between inspections.
-
-Only one Git inspection runs at a time. Its temporary directory lives outside all configured roots and is removed when the request finishes, including on an error. Large histories can exceed the snapshot budget even when the requested diff is small.
+Git inspection requires a standalone SHA-1 working tree with a real `.git` directory at the configured root. Each request builds a private temporary snapshot outside every workspace. Fixed Git commands use a clean environment and literal diff paths. Repository config, hooks, external converters, linked worktrees and external object stores are excluded. Custom filters and concurrent edits can produce different results from your terminal. Large histories can exceed the snapshot budget even for a small patch.
 
 | Resource | Limit |
 | --- | --- |
 | Directory listing | 100 returned entries per page, 10,000 scanned entries, 3-second scan budget |
 | Text or patch | 128 KiB. Oversized content produces a tool error. |
 | Image | 2 MiB encoded file size and 16 million pixels. Baton checks the file signature and dimensions before returning the bytes. |
-| Git inspection | 10-second budget, 30,000 scanned entries, 128 MiB of copied object, index and working-file data, 8 MiB per tracked working file for status |
+| Git inspection | 10-second budget, 30,000 scanned entries, 128 MiB of copied object, index and working-file data, 8 MiB per tracked working file for status. Git's guarded allocations are capped at 128 MiB each. |
 | Git output | 1 MiB per internal command, 200 visible status entries and 128 KiB of status path records |
 | Codex transport | 2 simultaneous reads, 15-second request deadline, 4 MiB per frame, 12 MiB and 96 frames per inspection |
 | Codex history | 16 source records per page, 2 KiB per text excerpt, up to 4 index pages per subtree search. Continuations are private to this Baton process, valid for up to 10 minutes, with 512 slots. |
 
-`baton/app_server.py` handles the Codex transport. `baton/sessions.py` owns history authorization and pagination, and `baton/history.py` selects public fields.
-
-`server.py` holds the MCP interface. `baton/workspace.py` owns root configuration, path policy, and descriptor-based reads. `baton/git.py` owns Git isolation and queries.
+See the [security policy](SECURITY.md), [contribution guide](CONTRIBUTING.md), [release notes](CHANGELOG.md) and [MIT license](LICENSE).

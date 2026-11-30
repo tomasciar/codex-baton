@@ -3,3 +3,9 @@ __pycache__/
 *.py[cod]
 .env*
 baton.local.toml
+.DS_Store
+tunnel-runtime.key
+tunnel-health.url
+tunnel-client.yaml
+codex-baton.yaml
+workspaces.toml
