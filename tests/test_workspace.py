@@ -117,9 +117,9 @@ class ConfigTests(WorkspaceCase):
             self.repo.rename(self.base / "old")
             self.repo.mkdir()
             (self.repo / "source").write_text("replacement")
-            self.assertEqual(fs.read_text(roots["project"], "source"), "original")
+            self.assertEqual(fs.read_text(roots["project"].fd, "source"), "original")
         with self.assertRaises(OSError):
-            os.fstat(roots["project"])
+            os.fstat(roots["project"].fd)
 
     def test_invalid_roots_fail_closed(self):
         config = self.base / "roots.toml"

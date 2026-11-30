@@ -8,6 +8,7 @@ import time
 import tomllib
 import unicodedata
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -34,6 +35,29 @@ PRIVATE_WORDS = re.compile(
 PRIVATE_EXT = re.compile(
     r"\.(?:env|pem|key|p8|p12|pfx|jks|keystore|keychain(?:-db)?|kdbx?|tfstate)(?:$|[.~])"
 )
+
+
+@dataclass(frozen=True)
+class Workspace:
+    path: str
+    fd: int
+
+    def owns_directory(self, cwd: str) -> bool:
+        """Match the recorded absolute path against the still-pinned physical root."""
+        if cwd != self.path and not cwd.startswith(self.path + "/"):
+            return False
+        try:
+            relative = () if cwd == self.path else parts(cwd[len(self.path) + 1:])
+            with ExitStack() as stack:
+                base = os.open("/", DIR)
+                stack.callback(os.close, base)
+                current = stack.enter_context(directory_fd(base, parts(self.path[1:])))
+                if not os.path.samestat(os.fstat(current), os.fstat(self.fd)):
+                    return False
+                stack.enter_context(directory_fd(self.fd, relative))
+                return True
+        except (OSError, Denied):
+            return False
 
 
 class DirectoryEntry(TypedDict):
@@ -207,5 +231,5 @@ def open_roots(config: Path):
             names = parts(value[1:], directory=True)
             if not names:
                 raise Denied("Workspace root is too broad.")
-            result[name] = stack.enter_context(directory_fd(base, names))
+            result[name] = Workspace(value, stack.enter_context(directory_fd(base, names)))
         yield result

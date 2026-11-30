@@ -36,7 +36,8 @@ class StdioTests(WorkspaceCase):
                 tools = (await client.list_tools()).tools
                 self.assertEqual({tool.name for tool in tools},
                                  {"list_workspaces", "list_directory", "read_text",
-                                  "read_image", "git_status", "git_diff"})
+                                  "read_image", "git_status", "git_diff", "list_codex_sessions",
+                                  "list_codex_turns", "read_codex_session", "inspect_codex_execution"})
                 for tool in tools:
                     self.assertTrue(tool.annotations.read_only_hint)
                     self.assertFalse(tool.annotations.open_world_hint)
