@@ -1,0 +1,10 @@
+[project]
+name = "codex-baton"
+version = "0.1.0"
+description = "Single-user, read-only MCP workspace inspection over stdio"
+requires-python = ">=3.12"
+dependencies = ["mcp==2.3.0"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin' or sys_platform == 'linux'"]
