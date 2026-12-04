@@ -97,14 +97,58 @@ tunnel-client run --profile codex-baton
 
 ### Files and Git
 
-| Tool | Example arguments | Result |
-| --- | --- | --- |
-| `list_workspaces` | `{}` | Configured names, sorted alphabetically |
-| `list_directory` | `{"workspace":"app","path":"src"}` | Child names and types. Omit `path` for the root. Pass `next_after` back as `after` for another page. |
-| `read_text` | `{"workspace":"app","path":"src/main.py"}` | UTF-8 text |
-| `read_image` | `{"workspace":"app","path":"screenshots/menu.png"}` | A native MCP image block containing the original PNG or JPEG bytes |
-| `git_status` | `{"workspace":"app"}` | Changes with two-column Git status codes and a `truncated` flag |
-| `git_diff` | `{"workspace":"app","path":"src/main.py","staged":true}` | A unified patch for one tracked path. The default compares the index with the working file. Set `staged` to compare HEAD with the index. |
+<table>
+  <thead>
+    <tr><th>Tool</th><th>Example arguments</th><th width="55%">Result</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>list_workspaces</code></td>
+      <td><pre><code>{}</code></pre></td>
+      <td>Configured names, sorted alphabetically</td>
+    </tr>
+    <tr>
+      <td><code>list_directory</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "path": "src"
+}</code></pre></td>
+      <td>Child names and types. Omit <code>path</code> for the root. Pass <code>next_after</code> back as <code>after</code> for another page.</td>
+    </tr>
+    <tr>
+      <td><code>read_text</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "path": "src/main.py"
+}</code></pre></td>
+      <td>UTF-8 text</td>
+    </tr>
+    <tr>
+      <td><code>read_image</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "path": "screenshots/menu.png"
+}</code></pre></td>
+      <td>A native MCP image block containing the original PNG or JPEG bytes</td>
+    </tr>
+    <tr>
+      <td><code>git_status</code></td>
+      <td><pre><code>{
+  "workspace": "app"
+}</code></pre></td>
+      <td>Changes with two-column Git status codes and a <code>truncated</code> flag</td>
+    </tr>
+    <tr>
+      <td><code>git_diff</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "path": "src/main.py",
+  "staged": true
+}</code></pre></td>
+      <td>A unified patch for one tracked path. The default compares the index with the working file. Set <code>staged</code> to compare HEAD with the index.</td>
+    </tr>
+  </tbody>
+</table>
 
 In status output, `" M"` identifies an unstaged modification, `"M "` a staged modification, and `"??"` an untracked file. Use `read_text` or `read_image` for untracked content. An empty patch means the selected comparison has no changes for that path. [Git status](https://git-scm.com/docs/git-status) · [Git diff](https://git-scm.com/docs/git-diff)
 
@@ -112,12 +156,47 @@ In status output, `" M"` identifies an unstaged modification, `"M "` a staged mo
 
 Use the `session_id` from `list_codex_sessions` and the `turn_id` from `list_codex_turns`. Omit `turn_id` to page across turns.
 
-| Tool | Example arguments | Result |
-| --- | --- | --- |
-| `list_codex_sessions` | `{"workspace":"app","directory":".","limit":8}` | Saved sessions for the exact root. Omit `directory` to include authorized descendants, or pass a relative directory for an exact subdirectory search. Set `archived` to true for archived sessions. |
-| `list_codex_turns` | `{"workspace":"app","session_id":"<returned id>"}` | Recent turn IDs, saved states, timestamps and recorded error categories |
-| `read_codex_session` | `{"workspace":"app","session_id":"<id>","turn_id":"<turn id>"}` | Public user and assistant message excerpts |
-| `inspect_codex_execution` | `{"workspace":"app","session_id":"<id>"}` | Recorded actions, command summaries, exit codes, durations, failures and recognized test totals. Accepts an optional `turn_id`. |
+<table>
+  <thead>
+    <tr><th>Tool</th><th>Example arguments</th><th width="55%">Result</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>list_codex_sessions</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "directory": ".",
+  "limit": 8
+}</code></pre></td>
+      <td>Saved sessions for the exact root. Omit <code>directory</code> to include authorized descendants, or pass a relative directory for an exact subdirectory search. Set <code>archived</code> to true for archived sessions.</td>
+    </tr>
+    <tr>
+      <td><code>list_codex_turns</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "session_id": "&lt;id&gt;"
+}</code></pre></td>
+      <td>Recent turn IDs, saved states, timestamps and recorded error categories</td>
+    </tr>
+    <tr>
+      <td><code>read_codex_session</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "session_id": "&lt;id&gt;",
+  "turn_id": "&lt;turn id&gt;"
+}</code></pre></td>
+      <td>Public user and assistant message excerpts</td>
+    </tr>
+    <tr>
+      <td><code>inspect_codex_execution</code></td>
+      <td><pre><code>{
+  "workspace": "app",
+  "session_id": "&lt;id&gt;"
+}</code></pre></td>
+      <td>Recorded actions, command summaries, exit codes, durations, failures and recognized test totals. Accepts an optional <code>turn_id</code>.</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Saved Codex sessions
 
@@ -143,12 +222,12 @@ Git inspection requires a standalone SHA-1 working tree with a real `.git` direc
 
 | Resource | Limit |
 | --- | --- |
-| Directory listing | 100 returned entries per page, 10,000 scanned entries, 3-second scan budget |
-| Text or patch | 128 KiB. Oversized content produces a tool error. |
+| Directory&nbsp;listing | 100 returned entries per page, 10,000 scanned entries, 3-second scan budget |
+| Text&nbsp;or&nbsp;patch | 128 KiB. Oversized content produces a tool error. |
 | Image | 2 MiB encoded file size and 16 million pixels. Baton checks the file signature and dimensions before returning the bytes. |
-| Git inspection | 10-second budget, 30,000 scanned entries, 128 MiB of copied object, index and working-file data, 8 MiB per tracked working file for status. Git's guarded allocations are capped at 128 MiB each. |
-| Git output | 1 MiB per internal command, 200 visible status entries and 128 KiB of status path records |
-| Codex transport | 2 simultaneous reads, 15-second request deadline, 4 MiB per frame, 12 MiB and 96 frames per inspection |
-| Codex history | 16 source records per page, 2 KiB per text excerpt, up to 4 index pages per subtree search. Continuations are private to this Baton process, valid for up to 10 minutes, with 512 slots. |
+| Git&nbsp;inspection | 10-second budget, 30,000 scanned entries, 128 MiB of copied object, index and working-file data, 8 MiB per tracked working file for status. Git's guarded allocations are capped at 128 MiB each. |
+| Git&nbsp;output | 1 MiB per internal command, 200 visible status entries and 128 KiB of status path records |
+| Codex&nbsp;transport | 2 simultaneous reads, 15-second request deadline, 4 MiB per frame, 12 MiB and 96 frames per inspection |
+| Codex&nbsp;history | 16 source records per page, 2 KiB per text excerpt, up to 4 index pages per subtree search. Continuations are private to this Baton process, valid for up to 10 minutes, with 512 slots. |
 
 See the [security policy](SECURITY.md), [contribution guide](CONTRIBUTING.md), [release notes](CHANGELOG.md) and [MIT license](LICENSE).
